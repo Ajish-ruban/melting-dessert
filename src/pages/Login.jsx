@@ -21,7 +21,7 @@ export default function Login() {
         <p className="mt-4 text-[15px] opacity-70 max-w-xs">Orders, kitchen, delivery and payments for your brownie business — in one place.</p>
         <motion.div initial={{ y: 30, rotate: -8, opacity: 0 }} animate={{ y: 0, rotate: -6, opacity: 1 }} transition={{ delay: 0.15, type: 'spring', stiffness: 120 }}
           className="absolute -right-10 -bottom-8 w-56 h-56 md:w-80 md:h-80 rounded-[48px] overflow-hidden opacity-95 shadow-2xl">
-          <img src="/images/login-hero.jpg" alt="" className="w-full h-full object-cover" />
+          <img src={`${import.meta.env.BASE_URL}images/login-hero.jpg`} alt="" className="w-full h-full object-cover" />
         </motion.div>
         <div className="h-24 md:flex-1" />
       </motion.div>

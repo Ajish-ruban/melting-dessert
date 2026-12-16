@@ -1,3 +1,4 @@
+const IMG = import.meta.env.BASE_URL + 'images/'
 // Static sample data — replaced by Firebase later.
 const d = (offset) => {
   const t = new Date()
@@ -32,20 +33,20 @@ export function initial() {
     ],
 
     bakeries: [
-      { id: 'b1', name: 'Sri Krishna Bakery', owner: 'Ravi', phone: '9876543210', area: 'Anna Nagar', address: '12, 2nd Avenue, Anna Nagar, Chennai 600040', rate: 40, photo: '/images/bakery-1.jpg' },
-      { id: 'b2', name: 'Golden Crust', owner: 'Meena', phone: '9876501234', area: 'T. Nagar', address: '48, Usman Road, T. Nagar, Chennai 600017', rate: 45, photo: '/images/bakery-2.jpg' },
-      { id: 'b3', name: 'Ammas Bakes', owner: 'Lakshmi', phone: '9840012345', area: 'Velachery', address: '7, 100 Feet Road, Velachery, Chennai 600042', rate: 40, photo: '/images/bakery-3.jpg' },
-      { id: 'b4', name: 'Royal Bakery', owner: 'Imran', phone: '9003312345', area: 'Adyar', address: '21, LB Road, Adyar, Chennai 600020', rate: 50, photo: '/images/bakery-4.jpg' },
-      { id: 'b5', name: 'Fresh Oven', owner: 'Suresh', phone: '9444098765', area: 'Porur', address: '3, Arcot Road, Porur, Chennai 600116', rate: 42, photo: '/images/bakery-5.jpg' },
+      { id: 'b1', name: 'Sri Krishna Bakery', owner: 'Ravi', phone: '9876543210', area: 'Anna Nagar', address: '12, 2nd Avenue, Anna Nagar, Chennai 600040', rate: 40, photo: `${IMG}bakery-1.jpg` },
+      { id: 'b2', name: 'Golden Crust', owner: 'Meena', phone: '9876501234', area: 'T. Nagar', address: '48, Usman Road, T. Nagar, Chennai 600017', rate: 45, photo: `${IMG}bakery-2.jpg` },
+      { id: 'b3', name: 'Ammas Bakes', owner: 'Lakshmi', phone: '9840012345', area: 'Velachery', address: '7, 100 Feet Road, Velachery, Chennai 600042', rate: 40, photo: `${IMG}bakery-3.jpg` },
+      { id: 'b4', name: 'Royal Bakery', owner: 'Imran', phone: '9003312345', area: 'Adyar', address: '21, LB Road, Adyar, Chennai 600020', rate: 50, photo: `${IMG}bakery-4.jpg` },
+      { id: 'b5', name: 'Fresh Oven', owner: 'Suresh', phone: '9444098765', area: 'Porur', address: '3, Arcot Road, Porur, Chennai 600116', rate: 42, photo: `${IMG}bakery-5.jpg` },
     ],
 
     products: [
-      { id: 'p1', ...P.p1, cat: 'Classic', desc: 'Dense, gooey dark-chocolate fudge', tone: 'lavender', photo: '/images/classic.jpg', active: true },
-      { id: 'p2', ...P.p2, cat: 'Nutty', desc: 'Loaded with toasted walnuts', tone: 'lime', photo: '/images/walnut.jpg', active: true },
-      { id: 'p3', ...P.p3, cat: 'Special', desc: 'Swirled with Nutella, crackly top', tone: 'salmon', photo: '/images/nutella.jpg', active: true },
-      { id: 'p4', ...P.p4, cat: 'Special', desc: 'Cocoa red velvet with cream-cheese swirl', tone: 'salmon', photo: '/images/chocolate-pour.jpg', active: true },
-      { id: 'p5', ...P.p5, cat: 'Classic', desc: 'White-chocolate vanilla bar', tone: 'lime', photo: '/images/blondie.jpg', active: false },
-      { id: 'p6', ...P.p6, cat: 'Boxes', desc: 'Assorted gift box, ready to sell', tone: 'lavender', photo: '/images/box.jpg', active: true },
+      { id: 'p1', ...P.p1, cat: 'Classic', desc: 'Dense, gooey dark-chocolate fudge', tone: 'lavender', photo: `${IMG}classic.jpg`, active: true },
+      { id: 'p2', ...P.p2, cat: 'Nutty', desc: 'Loaded with toasted walnuts', tone: 'lime', photo: `${IMG}walnut.jpg`, active: true },
+      { id: 'p3', ...P.p3, cat: 'Special', desc: 'Swirled with Nutella, crackly top', tone: 'salmon', photo: `${IMG}nutella.jpg`, active: true },
+      { id: 'p4', ...P.p4, cat: 'Special', desc: 'Cocoa red velvet with cream-cheese swirl', tone: 'salmon', photo: `${IMG}chocolate-pour.jpg`, active: true },
+      { id: 'p5', ...P.p5, cat: 'Classic', desc: 'White-chocolate vanilla bar', tone: 'lime', photo: `${IMG}blondie.jpg`, active: false },
+      { id: 'p6', ...P.p6, cat: 'Boxes', desc: 'Assorted gift box, ready to sell', tone: 'lavender', photo: `${IMG}box.jpg`, active: true },
     ],
 
     ingredients: [
