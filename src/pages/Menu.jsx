@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Button, Card, Chip, Field, Icon, IconButton, Page, PhotoInput, ProductImg, Segmented, Sheet, haptic, inputCls, itemVariants, listVariants, spring, useToast } from '../components/ui.jsx'
+import { Button, Card, Chip, Field, Icon, IconButton, Page, PhotoInput, ProductImg, Segmented, Sheet, haptic, inputCls, itemVariants, listVariants, spring, useConfirm, useToast, ScrollRow } from '../components/ui.jsx'
 import { PAY_MODES, dayOffset, inr, isStaff, today, useStore } from '../data/store.jsx'
 
 const blank = { name: '', price: '', desc: '', photo: '', active: true, cat: 'Classic' }
@@ -24,6 +24,7 @@ export default function Menu() {
   const { products, me, bakeries, stats, saveProduct, placeOrder } = useStore()
   const nav = useNavigate()
   const toast = useToast()
+  const confirm = useConfirm()
   const staff = isStaff(me)
   const shopper = me.role === 'user'
   const bakery = bakeries.find((b) => b.id === me.bakeryId)
@@ -81,17 +82,17 @@ export default function Menu() {
       </div>
 
       {/* Categories */}
-      <div className="-mx-4 px-4 flex gap-3 overflow-x-auto no-scrollbar mt-4 pb-1">
+      <ScrollRow className="mt-4" gap="gap-3">
         {CATS.map((c) => {
           const on = cat === c.v
           return (
-            <button key={c.v} onClick={() => { haptic(); setCat(c.v) }} className="flex flex-col items-center gap-1.5 shrink-0">
+            <button key={c.v} data-active={on} aria-pressed={on} onClick={() => { haptic(); setCat(c.v) }} className="flex flex-col items-center gap-1.5 shrink-0">
               <span className={`w-14 h-14 rounded-[18px] grid place-items-center transition-colors ${on ? 'bg-primary text-on-primary' : 'bg-surface ring-1 ring-line text-fg'}`}><Icon name={c.icon} size={22} /></span>
               <span className={`text-[12px] ${on ? 'font-bold' : 'text-muted font-medium'}`}>{c.v}</span>
             </button>
           )
         })}
-      </div>
+      </ScrollRow>
 
       {shopper && due > 0 && (
         <button onClick={() => nav('/account')} className="mt-5 w-full rounded-[22px] bg-lavender text-tile-fg p-4 flex items-center gap-3 text-left">
@@ -117,17 +118,15 @@ export default function Menu() {
                   {!p.active && <span className="absolute top-2 left-2 text-[11px] font-bold bg-surface rounded-full px-2 py-1">Sold out</span>}
                   {inCart && <span className="absolute top-2 right-2 text-[11px] font-bold bg-primary text-on-primary rounded-full px-2 py-1">{inCart} in cart</span>}
                 </div>
-                <div className="flex items-end justify-between gap-2 mt-2 px-0.5">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-[14px] leading-tight line-clamp-2">{p.name}</p>
-                    <p className="text-[14px] font-bold mt-1">{inr(p.price)}<span className="text-muted font-medium text-[12px]"> /pc</span></p>
-                  </div>
+                <p className="font-semibold text-[14px] leading-tight truncate mt-2 px-0.5">{p.name}</p>
+                <div className="flex items-center justify-between gap-2 mt-1.5 px-0.5">
+                  <p className="text-[14px] font-bold">{inr(p.price)}<span className="text-muted font-medium text-[12px]"> /pc</span></p>
                   {shopper && (
                     <motion.button whileTap={{ scale: 0.85 }} aria-label={`Add ${p.name}`}
                       onClick={(e) => { e.stopPropagation(); haptic(); setQty(p.id, (cart[p.id] || 0) + 10); toast(`+10 ${p.name}`) }}
                       className="w-9 h-9 rounded-full bg-primary text-on-primary grid place-items-center shrink-0"><Icon name="plus" size={17} stroke={2.4} /></motion.button>
                   )}
-                  {staff && <span className="w-9 h-9 rounded-full bg-surface-2 grid place-items-center shrink-0"><Icon name="edit" size={15} /></span>}
+                  {staff && <span aria-label={`Edit ${p.name}`} className="w-9 h-9 rounded-full bg-primary text-on-primary grid place-items-center shrink-0 shadow-sm"><Icon name="edit" size={16} stroke={2.2} /></span>}
                 </div>
               </div>
             </motion.div>
@@ -193,7 +192,7 @@ export default function Menu() {
                   <p className="font-semibold text-[14px] truncate">{l.name}</p>
                   <p className="text-[13px] text-muted">{inr(l.price)} × {l.qty} = <span className="text-fg font-semibold">{inr(l.price * l.qty)}</span></p>
                 </div>
-                <button onClick={() => setQty(l.id, l.qty - 5)} aria-label="Less" className="w-8 h-8 rounded-full bg-surface-2 grid place-items-center"><Icon name={l.qty <= 5 ? 'trash' : 'minus'} size={14} stroke={2.2} /></button>
+                <button onClick={async () => { if (l.qty > 5 || await confirm({ title: 'Remove from cart?', body: `${l.name} will be removed from your order.`, action: 'Remove' })) setQty(l.id, l.qty - 5) }} aria-label="Less" className="w-8 h-8 rounded-full bg-surface-2 grid place-items-center"><Icon name={l.qty <= 5 ? 'trash' : 'minus'} size={14} stroke={2.2} /></button>
                 <button onClick={() => setQty(l.id, l.qty + 5)} aria-label="More" className="w-8 h-8 rounded-full bg-primary text-on-primary grid place-items-center"><Icon name="plus" size={14} stroke={2.2} /></button>
               </div>
             ))}

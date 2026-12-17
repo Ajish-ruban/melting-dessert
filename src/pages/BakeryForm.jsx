@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Button, Empty, Field, Page, PhotoInput, inputCls, itemVariants, listVariants, useToast } from '../components/ui.jsx'
 import { useStore } from '../data/store.jsx'
+import { MapPicker, PickOnMapButton } from '../components/MapPicker.jsx'
 
 export default function BakeryForm() {
   const { id } = useParams()
@@ -13,6 +14,7 @@ export default function BakeryForm() {
   const existing = bakeries.find((b) => b.id === id)
   const [f, setF] = useState({ name: '', owner: '', phone: '', area: '', address: '', rate: '', photo: '', ...existing })
   if (owner && (!existing || existing.id !== me.bakeryId)) return <Page title="Edit bakery" back><Empty title="Not allowed" /></Page>
+  const [map, setMap] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const valid = f.name.trim() && Number(f.rate) > 0
 
@@ -50,6 +52,7 @@ export default function BakeryForm() {
           <Field label="Full address" hint="Used for directions in Google Maps">
             <textarea rows={3} className={`${inputCls} !h-auto py-3 resize-none`} value={f.address} onChange={set('address')} placeholder="Door no, street, area, city, pincode" />
           </Field>
+          <PickOnMapButton picked={!!f.lat} onClick={() => setMap(true)} />
         </motion.div>
         <motion.div variants={itemVariants} className="grid grid-cols-2 gap-3">
           <Field label="Owner"><input className={inputCls} value={f.owner} onChange={set('owner')} placeholder="Name" autoCapitalize="words" /></Field>
@@ -62,6 +65,8 @@ export default function BakeryForm() {
           <Button type="submit" disabled={!valid} className="w-full">{existing ? 'Save changes' : 'Add bakery'}</Button>
         </div>
       </motion.form>
+      <MapPicker open={map} onClose={() => setMap(false)} start={f.lat ? { lat: f.lat, lng: f.lng } : null}
+        onPick={(p) => setF((x) => ({ ...x, address: p.address, area: x.area || p.area, lat: p.lat, lng: p.lng }))} />
     </Page>
   )
 }

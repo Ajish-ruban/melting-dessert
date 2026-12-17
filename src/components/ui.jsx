@@ -24,11 +24,7 @@ export function ThemeProvider({ children }) {
   }, [theme])
   const toggle = useCallback(() => {
     haptic()
-    setTheme((t) => {
-      const next = t === 'dark' ? 'light' : 'dark'
-      try { localStorage.setItem('theme', next) } catch { /* private mode */ }
-      return next
-    })
+    setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
   }, [])
   return <ThemeCtx.Provider value={{ theme, toggle }}>{children}</ThemeCtx.Provider>
 }
@@ -56,6 +52,7 @@ export function ThemeToggle() {
 /* ───────── Icons ───────── */
 const paths = {
   back: 'M19 12H5M11 18l-6-6 6-6',
+  undo: 'M3 12a9 9 0 1 0 2.64-6.36L3 8.27M3 3v5.27h5.27',
   home: 'M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',
   store: 'M4 10v10h16V10M3 6l2-3h14l2 3v1.5a2.5 2.5 0 01-4.5 1.5 2.5 2.5 0 01-4.5 0 2.5 2.5 0 01-4.5 0A2.5 2.5 0 013 7.5zM9.5 20v-5h5v5',
   plus: 'M12 5v14M5 12h14',
@@ -140,7 +137,7 @@ export function Page({ title, back, action, children, center, bell = true, narro
               </div>
             </div>
           ) : (
-            <h1 className={`flex-1 truncate font-bold tracking-tight ${centered ? 'text-center text-lg md:text-left md:text-2xl' : 'text-[26px] lg:text-[30px]'}`}>{title}</h1>
+            <h1 className={`flex-1 min-w-0 leading-tight line-clamp-2 break-words font-bold tracking-tight ${centered ? 'text-center text-lg md:text-left md:text-2xl' : 'text-[24px] sm:text-[26px] lg:text-[30px]'}`}>{title}</h1>
           )}
           <div className={`flex gap-2 ${back && !action && !(me && bell) ? 'w-11' : ''}`}>{me && bell && <Bell />}{action}</div>
         </div>
@@ -159,7 +156,7 @@ export const greeting = () => {
 export function Hero({ label, value, format, sub, stats = [], children, className = '' }) {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={softSpring}
-      className={`hero-grain relative overflow-hidden rounded-[28px] bg-cocoa text-[#fbf4ec] p-5 pb-4 shadow-[0_24px_48px_-24px_rgb(58_35_24/0.8)] ${className}`}>
+      className={`hero-grain relative overflow-hidden rounded-[28px] bg-cocoa text-[#fbf4ec] p-5 pb-4 shadow-[0_8px_18px_-12px_rgb(58_35_24/0.45)] ${className}`}>
       <p className="text-[14px] opacity-70 font-medium">{label}</p>
       <p className="text-[40px] leading-[1.1] font-extrabold tracking-tight mt-1"><AnimatedNumber value={value} format={format} /></p>
       {sub && <p className="text-[13px] opacity-70 mt-1">{sub}</p>}
@@ -299,6 +296,8 @@ export function Chip({ active, children, onClick, className = '' }) {
     <motion.button
       type="button"
       whileTap={{ scale: 0.94 }}
+      data-active={!!active}
+      aria-pressed={!!active}
       onClick={() => { haptic(); onClick?.() }}
       className={`h-10 px-4 rounded-full text-[14px] font-medium whitespace-nowrap transition-colors ${
         active ? 'bg-primary text-on-primary' : 'bg-surface text-fg ring-1 ring-line'
@@ -394,6 +393,101 @@ export function Sheet({ open, onClose, title, children, footer }) {
   )
 }
 
+/* ───────── Horizontal scroll row with edge arrows ─────────
+   Arrows (and a fade) appear only on the side that has more items hidden. */
+export function ScrollRow({ children, className = '', gap = 'gap-2.5' }) {
+  const ref = useRef(null)
+  const [edge, setEdge] = useState({ l: false, r: false })
+  const measure = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    setEdge({ l: el.scrollLeft > 4, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 })
+  }, [])
+  useEffect(() => {
+    measure()
+    const el = ref.current
+    const ro = new ResizeObserver(measure)
+    ro.observe(el); [...el.children].forEach((c) => ro.observe(c))
+    return () => ro.disconnect()
+  }, [measure, children])
+  const go = (dir) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.7, behavior: 'smooth' })
+  // Whenever the selected item changes (tapped here, or set from elsewhere such as
+  // the summary cards above), slide it to the centre of the row.
+  const center = useCallback((item, smooth = true) => {
+    const el = ref.current
+    if (!el || !item) return
+    const box = el.getBoundingClientRect(), r = item.getBoundingClientRect()
+    const left = el.scrollLeft + (r.left - box.left) - (box.width - r.width) / 2
+    el.scrollTo({ left: Math.max(0, Math.min(left, el.scrollWidth - el.clientWidth)), behavior: smooth ? 'smooth' : 'auto' })
+  }, [])
+  const last = useRef(undefined)
+  useEffect(() => {
+    const el = ref.current
+    const item = el?.querySelector(':scope > [data-active="true"], :scope > [aria-current="true"]')
+    const idx = item ? [...el.children].indexOf(item) : -1
+    if (idx === last.current) return
+    const firstTime = last.current === undefined
+    last.current = idx
+    if (idx < 0) return
+    requestAnimationFrame(() => center(item, !firstTime))
+  })
+  const Arrow = ({ dir }) => (
+    <AnimatePresence>
+      {(dir < 0 ? edge.l : edge.r) && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          className={`absolute inset-y-0 ${dir < 0 ? '-left-4 pl-2 bg-gradient-to-r' : '-right-4 pr-2 bg-gradient-to-l justify-end'} w-16 from-bg via-bg/90 to-transparent flex items-center z-10 pointer-events-none`}>
+          <button type="button" onClick={() => { haptic(); go(dir) }} aria-label={dir < 0 ? 'Scroll left' : 'Scroll right'}
+            className="pointer-events-auto w-9 h-9 rounded-full bg-surface shadow-card ring-1 ring-line grid place-items-center text-fg">
+            <Icon name="chevron" size={18} stroke={2.2} className={dir < 0 ? 'rotate-180' : ''} />
+          </button>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+  return (
+    <div className={`relative ${className}`}>
+      <div ref={ref} onScroll={measure} className={`relative -mx-4 px-4 flex ${gap} overflow-x-auto no-scrollbar pb-1 [&>*]:shrink-0`}>{children}</div>
+      <Arrow dir={-1} />
+      <Arrow dir={1} />
+    </div>
+  )
+}
+
+/* ───────── Confirm dialog ─────────
+   const confirm = useConfirm()
+   if (await confirm({ title, body, action: 'Delete' })) …  */
+const ConfirmCtx = createContext(async () => true)
+export const useConfirm = () => useContext(ConfirmCtx)
+
+export function ConfirmProvider({ children }) {
+  const [req, setReq] = useState(null)
+  const ask = useCallback((opts) => new Promise((resolve) => { haptic(10); setReq({ ...opts, resolve }) }), [])
+  const close = (ok) => { req?.resolve(ok); setReq(null) }
+  return (
+    <ConfirmCtx.Provider value={ask}>
+      {children}
+      <AnimatePresence>
+        {req && (
+          <motion.div key="confirm" className="fixed inset-0 z-[80] grid place-items-center p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => close(false)} />
+            <motion.div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title"
+              initial={{ scale: 0.92, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 8 }} transition={spring}
+              className="relative w-full max-w-sm bg-surface rounded-[28px] p-6 shadow-2xl ring-1 ring-line text-center">
+              <span className="mx-auto w-14 h-14 rounded-full bg-[#e0553a]/12 text-[#c8432b] grid place-items-center"><Icon name={req.icon || 'trash'} size={24} stroke={2} /></span>
+              <h2 id="confirm-title" className="mt-4 text-[19px] font-bold tracking-tight">{req.title || 'Are you sure?'}</h2>
+              {req.body && <p className="mt-1.5 text-[14px] text-muted">{req.body}</p>}
+              <div className="mt-6 grid grid-cols-2 gap-3">
+                <button autoFocus onClick={() => close(false)} className="h-12 rounded-full font-semibold ring-[1.5px] ring-line">{req.cancel || 'Cancel'}</button>
+                <button onClick={() => close(true)} className="h-12 rounded-full font-semibold bg-[#d6492f] text-white">{req.action || 'Delete'}</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </ConfirmCtx.Provider>
+  )
+}
+
 /* ───────── Toasts ───────── */
 const ToastCtx = createContext(() => {})
 export const useToast = () => useContext(ToastCtx)
@@ -455,7 +549,7 @@ export function Bell() {
 }
 
 /* ───────── Photos ───────── */
-// Downscale before storing so photos stay small (localStorage now, cloud storage later).
+// Downscale before storing so photos stay small (in memory now, cloud storage later).
 export async function fileToDataUrl(file, max = 1000, quality = 0.72) {
   const url = URL.createObjectURL(file)
   try {
@@ -471,6 +565,7 @@ export async function fileToDataUrl(file, max = 1000, quality = 0.72) {
 export function PhotoInput({ value, onChange, label = 'Add photo', hint, aspect = 'aspect-[16/10]' }) {
   const ref = useRef(null)
   const [busy, setBusy] = useState(false)
+  const confirm = useConfirm()
   const pick = async (e) => {
     const f = e.target.files?.[0]
     e.target.value = ''
@@ -487,7 +582,7 @@ export function PhotoInput({ value, onChange, label = 'Add photo', hint, aspect 
             <button type="button" onClick={() => ref.current.click()} className="h-10 px-4 rounded-full bg-black/60 text-white text-sm font-semibold backdrop-blur flex items-center gap-1.5">
               <Icon name="camera" size={16} /> Change
             </button>
-            <button type="button" onClick={() => onChange('')} aria-label="Remove photo" className="w-10 h-10 rounded-full bg-black/60 text-white grid place-items-center backdrop-blur">
+            <button type="button" onClick={async () => { if (await confirm({ title: 'Remove this photo?', action: 'Remove' })) onChange('') }} aria-label="Remove photo" className="w-10 h-10 rounded-full bg-black/60 text-white grid place-items-center backdrop-blur">
               <Icon name="trash" size={16} />
             </button>
           </div>

@@ -1,16 +1,20 @@
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Card, Icon, Page, RolePill, ThemeToggle, itemVariants, listVariants, useToast } from '../components/ui.jsx'
-import { isStaff, useStore } from '../data/store.jsx'
+import { isStaff, today, useStore } from '../data/store.jsx'
 
 export default function More() {
-  const { me, bakeries, logout, resetDemo, stats } = useStore()
+  const { me, bakeries, logout, resetDemo, stats, leads = [] } = useStore()
   const nav = useNavigate()
   const toast = useToast()
   const staff = isStaff(me)
   const bakery = bakeries.find((b) => b.id === me.bakeryId)
+  const t = today()
+  const due = leads.filter((l) => l.status === 'ready' || (l.status === 'waiting' && l.followUp && l.followUp <= t)).length
+  const leadNote = due ? `${due} to act on` : ''
 
   const links = [
+    staff && { to: '/leads', icon: 'store', label: 'New bakery leads', note: leadNote, hi: true },
     staff && { to: '/menu', icon: 'menu', label: 'Menu & products' },
     staff && { to: '/stock', icon: 'layers', label: 'Stock', note: stats.lowStock.length ? `${stats.lowStock.length} low` : '' },
     staff && { to: '/expenses', icon: 'receipt', label: 'Expenses' },
@@ -35,8 +39,8 @@ export default function More() {
           <motion.ul variants={listVariants} initial="hidden" animate="show">
             {links.map((l) => (
               <motion.li key={l.to} variants={itemVariants}>
-                <button onClick={() => nav(l.to)} className="w-full flex items-center gap-3 p-3 rounded-2xl active:bg-surface-2">
-                  <span className="w-10 h-10 rounded-full bg-surface-2 grid place-items-center"><Icon name={l.icon} size={20} /></span>
+                <button onClick={() => nav(l.to)} className={`w-full flex items-center gap-3 p-3 rounded-2xl active:bg-surface-2 ${l.hi ? 'bg-lime/40 ring-1 ring-[#a9cc90] mb-1' : ''}`}>
+                  <span className={`w-10 h-10 rounded-full grid place-items-center ${l.hi ? 'bg-lime text-tile-fg' : 'bg-surface-2'}`}><Icon name={l.icon} size={20} /></span>
                   <span className="flex-1 text-left font-medium">{l.label}</span>
                   {l.note && <span className="text-sm text-neg font-semibold">{l.note}</span>}
                   <Icon name="chevron" size={18} className="text-muted" />

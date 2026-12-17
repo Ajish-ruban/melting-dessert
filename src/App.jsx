@@ -20,16 +20,18 @@ import Stock from './pages/Stock.jsx'
 import Expenses from './pages/Expenses.jsx'
 import More from './pages/More.jsx'
 import Team from './pages/Team.jsx'
-import { Icon, LiquidBackground, RolePill, ThemeProvider, ThemeToggle, ToastProvider, haptic, spring } from './components/ui.jsx'
+import Leads from './pages/Leads.jsx'
+import { ConfirmProvider, Icon, LiquidBackground, RolePill, ThemeProvider, ThemeToggle, ToastProvider, haptic, spring } from './components/ui.jsx'
 import { LiveNotifier } from './components/live.jsx'
-import { STAFF, isStaff, useStore } from './data/store.jsx'
+import { STAFF, isStaff, today, useStore } from './data/store.jsx'
 
 const S = STAFF
 const ALL = [...STAFF, 'chef', 'delivery', 'user']
 
 function useTabs() {
-  const { me, stats, orders } = useStore()
+  const { me, stats, orders, leads = [] } = useStore()
   if (!me) return []
+  const leadsDue = leads.filter((l) => l.status === 'ready' || (l.status === 'waiting' && l.followUp && l.followUp <= today())).length
   const c = stats.counts
   switch (me.role) {
     case 'chef':
@@ -42,6 +44,7 @@ function useTabs() {
     case 'delivery':
       return [
         { to: '/', icon: 'truck', label: 'Deliveries', badge: orders.filter((o) => o.deliveryId === me.id && ['ready', 'out'].includes(o.status)).length },
+        { to: '/leads', icon: 'store', label: 'Leads', badge: leadsDue },
         { to: '/notifications', icon: 'bell', label: 'Alerts' },
         { to: '/more', icon: 'grid', label: 'More' },
       ]
@@ -71,9 +74,11 @@ function TabBar() {
   const { me } = useStore()
   const nav = useNavigate()
   const tabs = useTabs()
-  const active = (to) => (to === '/' ? pathname === '/' : pathname.startsWith(to))
-  const fab = isStaff(me)
-  const items = fab ? [...tabs.slice(0, 2), { fab: true }, ...tabs.slice(2)] : tabs
+  const match = (to) => (to === '/' ? pathname === '/' : pathname.startsWith(to))
+  // Pages opened from More (Menu, Stock, Reports…) keep the More tab highlighted.
+  const fallback = tabs.some((t) => match(t.to)) ? null : tabs.find((t) => t.to === '/more')?.to
+  const active = (to) => match(to) || to === fallback
+  const items = tabs
 
   return (
     <motion.nav initial={{ y: 120 }} animate={{ y: 0 }} exit={{ y: 120 }} transition={spring}
@@ -81,23 +86,16 @@ function TabBar() {
       <LayoutGroup id="tabs">
         <div className="pointer-events-auto flex items-center justify-between gap-1 bg-nav rounded-full p-1.5 shadow-[0_16px_40px_-14px_rgb(60_35_20/0.35)] ring-1 ring-line">
           {items.map((t, i) => {
-            if (t.fab) return (
-              <motion.button key="fab" whileTap={{ scale: 0.9 }} onClick={() => { haptic(); nav('/add') }} aria-label="New entry"
-                className="w-12 h-12 -my-4 rounded-full bg-primary text-on-primary grid place-items-center shadow-[0_10px_24px_-8px_rgb(58_35_24/0.7)] ring-4 ring-bg shrink-0">
-                <Icon name="plus" size={22} stroke={2.4} />
-              </motion.button>
-            )
             const on = active(t.to)
             return (
               <NavLink key={t.to} to={t.to} onClick={() => haptic()} aria-label={t.label}
-                className={`relative h-12 flex items-center justify-center rounded-full ${on ? 'px-4' : 'flex-1 max-w-16'}`}>
+                className="relative h-12 flex-1 flex items-center justify-center rounded-full">
                 {on && <motion.span layoutId="tab-pill" transition={spring} className="absolute inset-0 bg-primary rounded-full" />}
                 <span className={`relative flex items-center gap-2 ${on ? 'text-on-primary' : 'text-muted'}`}>
                   <span className="relative">
                     <Icon name={t.icon} size={21} stroke={on ? 2.1 : 1.8} />
                     {t.badge > 0 && !on && <span className="absolute -top-1 -right-1.5 w-2.5 h-2.5 rounded-full bg-[#e0553a] ring-2 ring-nav" />}
                   </span>
-                  {on && <motion.span initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} className="text-[14px] font-semibold whitespace-nowrap">{t.label}</motion.span>}
                 </span>
               </NavLink>
             )
@@ -115,6 +113,7 @@ function Sidebar() {
   const tabs = useTabs().filter((t) => t.to !== '/more')
   const extra = isStaff(me)
     ? [
+        { to: '/leads', icon: 'users', label: 'Leads' },
         { to: '/menu', icon: 'menu', label: 'Menu' },
         { to: '/stock', icon: 'layers', label: 'Stock', badge: stats.lowStock.length },
         { to: '/expenses', icon: 'receipt', label: 'Expenses' },
@@ -190,7 +189,7 @@ export default function App() {
   return (
     <ThemeProvider>
       <MotionConfig reducedMotion="user">
-        <ToastProvider>
+        <ToastProvider><ConfirmProvider>
           <LiquidBackground />
           {me && <LiveNotifier />}
           {me && !focus && <Sidebar />}
@@ -217,6 +216,7 @@ export default function App() {
                   <Route path="/reports" element={<Need roles={S}><Reports /></Need>} />
                   <Route path="/payments" element={<Need roles={S}><Payments /></Need>} />
                   <Route path="/expenses" element={<Need roles={S}><Expenses /></Need>} />
+                  <Route path="/leads" element={<Need roles={[...S, 'delivery']}><Leads /></Need>} />
                   <Route path="/team" element={<Need roles={['superadmin']}><Team /></Need>} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
@@ -225,7 +225,7 @@ export default function App() {
           </div>
           </div>
           <AnimatePresence>{!focus && <TabBar key="tabbar" />}</AnimatePresence>
-        </ToastProvider>
+        </ConfirmProvider></ToastProvider>
       </MotionConfig>
     </ThemeProvider>
   )

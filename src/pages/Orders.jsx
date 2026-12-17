@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { AnimatedNumber, Button, Chip, Empty, Icon, Page, haptic, spring } from '../components/ui.jsx'
+import { AnimatedNumber, Chip, Empty, Icon, IconButton, Page, haptic, spring, ScrollRow } from '../components/ui.jsx'
 import { OrderActions, OrderCard } from '../components/orders.jsx'
 import { isActive, useStore } from '../data/store.jsx'
 
@@ -28,7 +28,7 @@ export default function Orders() {
   ]
 
   return (
-    <Page title="Orders">
+    <Page title="Orders" action={<IconButton variant="lavender" label="Add order" onClick={() => nav('/add?type=order')}><Icon name="plus" size={22} stroke={2.2} /></IconButton>}>
       <div className="grid grid-cols-3 gap-3 md:max-w-xl">
         {tiles.map((t) => (
           <motion.button key={t.key} whileTap={{ scale: 0.95 }} onClick={() => { haptic(); setTab(t.key) }}
@@ -39,11 +39,10 @@ export default function Orders() {
         ))}
       </div>
 
-      <div className="-mx-4 px-4 flex gap-2.5 overflow-x-auto no-scrollbar mt-4 pb-1">
+      <ScrollRow className="mt-4">
         {Object.entries(filters).map(([k, f]) => <Chip key={k} active={tab === k} onClick={() => setTab(k)}>{f.label} · {n(k)}</Chip>)}
-      </div>
+      </ScrollRow>
 
-      <Button className="w-full mt-4" onClick={() => nav('/add?type=order')}><Icon name="plus" size={22} stroke={2} /> Add order</Button>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 [&>*]:min-w-0 xl:grid-cols-3 items-start mt-5">
         <AnimatePresence mode="popLayout" initial={false}>

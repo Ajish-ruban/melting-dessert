@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Card, Chip, Empty, Icon, IconButton, Page, Pill, StoreIcon, inputCls, spring } from '../components/ui.jsx'
+import { Card, Chip, Empty, Icon, IconButton, Page, Pill, StoreIcon, inputCls, spring, ScrollRow } from '../components/ui.jsx'
 import { inr, useStore } from '../data/store.jsx'
 
 const filters = [
@@ -30,9 +30,9 @@ export default function Bakeries() {
         <input className={`${inputCls} pl-13 rounded-full`} placeholder="Search bakeries..." value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
-      <div className="-mx-4 px-4 flex gap-2.5 overflow-x-auto no-scrollbar mt-4 pb-1">
+      <ScrollRow className="mt-4">
         {filters.map((f) => <Chip key={f.value} active={filter === f.value} onClick={() => setFilter(f.value)}>{f.label}</Chip>)}
-      </div>
+      </ScrollRow>
 
       <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 [&>*]:min-w-0 xl:grid-cols-3 items-start">
         <AnimatePresence mode="popLayout" initial={false}>

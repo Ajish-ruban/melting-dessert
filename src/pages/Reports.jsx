@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Card, Chip, Field, Icon, Page, Section, StoreIcon, Tile, inputCls, itemVariants, listVariants } from '../components/ui.jsx'
+import { Card, Chip, Field, Icon, Page, Section, StoreIcon, Tile, inputCls, itemVariants, listVariants, ScrollRow } from '../components/ui.jsx'
 import { dAmt, inr, isoLocal, today, useStore } from '../data/store.jsx'
 
 function presetRange(key) {
@@ -36,10 +36,10 @@ export default function Reports() {
 
   return (
     <Page title="Reports" back>
-      <div className="-mx-4 px-4 flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+      <ScrollRow>
         {presets.map((p) => <Chip key={p.key} active={preset === p.key} onClick={() => choose(p.key)}>{p.label}</Chip>)}
         <Chip active={preset === 'custom'} onClick={() => setPreset('custom')}>Custom</Chip>
-      </div>
+      </ScrollRow>
 
       {preset === 'custom' && (
         <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="grid grid-cols-2 gap-3 mt-3 overflow-hidden">

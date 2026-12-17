@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ActionBtn, Button, Card, Chip, Field, Icon, PhotoInput, Pill, Segmented, Sheet, StoreIcon, haptic, inputCls, useToast } from './ui.jsx'
+import { ActionBtn, Button, Card, Chip, Field, Icon, PhotoInput, Pill, Segmented, Sheet, StoreIcon, haptic, inputCls, useConfirm, useToast } from './ui.jsx'
 import { PAY_MODES, STATUS, dayOffset, fmtDate, inr, isActive, isStaff, orderQty, orderTotal, today, useStore } from '../data/store.jsx'
 
 export function StatusPill({ status }) {
@@ -37,10 +37,11 @@ export function OrderCard({ o, children }) {
 
 /* Buttons for whatever the current user can do with this order next. */
 export function OrderActions({ o, full = false }) {
-  const { me, advance } = useStore()
+  const { me, users, advance } = useStore()
   const toast = useToast()
   const [assign, setAssign] = useState(false)
   const [deliver, setDeliver] = useState(false)
+  const confirm = useConfirm()
   if (!me) return null
   const staff = isStaff(me)
   const chef = me.role === 'chef'
@@ -49,17 +50,31 @@ export function OrderActions({ o, full = false }) {
 
   const btns = []
   if (staff && o.status === 'placed') btns.push(<ActionBtn key="acc" icon="check" onClick={() => go('accepted', 'Accepted · chef notified')}>Accept order</ActionBtn>)
-  if ((staff || chef) && o.status === 'accepted') btns.push(<ActionBtn key="prep" icon="chef" onClick={() => go('preparing', 'Baking started · customer notified')}>Start baking</ActionBtn>)
+  if (chef && o.status === 'accepted') btns.push(<ActionBtn key="prep" icon="chef" onClick={() => go('preparing', 'Baking started · customer notified')}>Start baking</ActionBtn>)
   if ((staff || chef) && o.status === 'preparing') btns.push(<ActionBtn key="rdy" tone="lime" icon="truck" onClick={() => setAssign(true)}>Ready · send out</ActionBtn>)
   if (staff && o.status === 'ready') btns.push(<ActionBtn key="re" tone="ghost" icon="users" onClick={() => setAssign(true)}>Reassign</ActionBtn>)
-  if ((mine || staff) && o.status === 'ready') btns.push(<ActionBtn key="pick" tone="lime" icon="box" onClick={() => go('out', 'Picked up · customer notified')}>Picked up</ActionBtn>)
-  if ((mine || staff) && o.status === 'out') btns.push(<ActionBtn key="del" tone="lime" icon="camera" onClick={() => setDeliver(true)}>Mark delivered</ActionBtn>)
-  if (staff && full && ['placed', 'accepted'].includes(o.status)) btns.push(<ActionBtn key="cx" tone="outline" icon="x" onClick={() => go('cancelled', 'Order cancelled')}>Cancel</ActionBtn>)
+  // Only the assigned delivery partner can confirm pickup, so nobody else marks it by accident.
+  if (mine && o.status === 'ready') btns.push(<ActionBtn key="pick" tone="lime" icon="box" onClick={() => go('out', 'Picked up · customer notified')}>Picked up</ActionBtn>)
+  if (mine && o.status === 'out') btns.push(<ActionBtn key="del" tone="lime" icon="camera" onClick={() => setDeliver(true)}>Mark delivered</ActionBtn>)
+  if (staff && full && ['placed', 'accepted'].includes(o.status)) btns.push(<ActionBtn key="cx" tone="outline" icon="x" onClick={async () => { if (await confirm({ title: 'Cancel this order?', body: 'The bakery and kitchen will be notified. This can’t be undone.', action: 'Cancel order', cancel: 'Keep order', icon: 'x' })) go('cancelled', 'Order cancelled') }}>Cancel</ActionBtn>)
   if (chef && o.status === 'placed') return <p className="text-sm text-muted text-center py-1">Waiting for admin to accept</p>
-  if (!btns.length) return null
+  const rider = users.find((u) => u.id === o.deliveryId)
+  // Steps owned by one role show a status line to everyone else instead of a button.
+  const say = (icon, text) => (
+    <p className="w-full flex items-center justify-center gap-2 text-[13px] text-muted bg-surface-2 rounded-full py-2.5 px-3 text-center">
+      <Icon name={icon} size={16} /> {text}
+    </p>
+  )
+  const waiting =
+    !chef && o.status === 'accepted' ? say('chef', 'Waiting for the chef to start baking')
+    : !mine && o.status === 'ready' && rider ? say('truck', `Waiting for ${rider.name} to pick up`)
+    : !mine && o.status === 'out' && rider ? say('truck', `Out with ${rider.name} · they’ll mark it delivered`)
+    : null
+  if (!btns.length && !waiting) return null
 
   return (
     <>
+      {waiting && <div className={btns.length ? 'mb-2' : ''}>{waiting}</div>}
       <div className="flex gap-2 flex-wrap [&>*]:min-w-[45%]">{btns}</div>
       <AssignSheet o={o} open={assign} onClose={() => setAssign(false)} />
       <DeliverSheet o={o} open={deliver} onClose={() => setDeliver(false)} />

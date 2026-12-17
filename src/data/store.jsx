@@ -1,14 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useMemo, useState } from 'react'
 import * as mock from './mock'
 
 /*
-  Static frontend store. Data lives in localStorage and syncs between open tabs
-  through the `storage` event, so two tabs logged in as different roles see each
-  other's changes (and notifications) instantly. Swap `tx` for Firebase later.
+  Static frontend store. State lives in memory only (no localStorage /
+  sessionStorage), so every reload starts from the mock data. Swap `tx` for a
+  real backend later.
 */
 const StoreContext = createContext(null)
-const KEY = 'md-data-v3'
-const SESSION = 'md-user'
 export const uid = (p) => p + Math.random().toString(36).slice(2, 9)
 
 export const isoLocal = (t) =>
@@ -67,7 +65,7 @@ export const orderTotal = (o) => o.items.reduce((a, i) => a + i.qty * i.price, 0
 export const orderQty = (o) => o.items.reduce((a, i) => a + i.qty, 0)
 export const dAmt = (d) => d.amount ?? d.qty * d.rate
 export const isActive = (o) => !['delivered', 'cancelled'].includes(o.status)
-export const mapsUrl = (b) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address || `${b.name} ${b.area}`)}`
+export const mapsUrl = (b) => `https://www.google.com/maps/search/?api=1&query=${b.lat ? `${b.lat},${b.lng}` : encodeURIComponent(b.address || `${b.name} ${b.area}`)}`
 
 function startOfWeek() {
   const t = new Date()
@@ -79,33 +77,10 @@ function startOfMonth() {
   return isoLocal(new Date(t.getFullYear(), t.getMonth(), 1))
 }
 
-function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY))
-    if (s?.v === 3) return s
-  } catch { /* corrupt or missing */ }
-  return mock.initial()
-}
-
 export function StoreProvider({ children }) {
-  const [db, setDb] = useState(load)
-  const [meId, setMeId] = useState(() => sessionStorage.getItem(SESSION) || '')
-  const fromOtherTab = useRef(false)
-
-  // Persist locally, and pick up changes made in other tabs.
-  useEffect(() => {
-    if (fromOtherTab.current) { fromOtherTab.current = false; return }
-    try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) { console.warn('Could not save (storage full?)', e) }
-  }, [db])
-  useEffect(() => {
-    const on = (e) => {
-      if (e.key !== KEY || !e.newValue) return
-      fromOtherTab.current = true
-      setDb(JSON.parse(e.newValue))
-    }
-    window.addEventListener('storage', on)
-    return () => window.removeEventListener('storage', on)
-  }, [])
+  // In-memory only: nothing is written to the browser. A reload starts fresh.
+  const [db, setDb] = useState(mock.initial)
+  const [meId, setMeId] = useState('')
 
   const me = db.users.find((u) => u.id === meId) || null
   const tx = (fn) => setDb((prev) => { const d = structuredClone(prev); fn(d); return d })
@@ -120,13 +95,54 @@ export function StoreProvider({ children }) {
   const step = (o, s) => { o.status = s; o.history.push({ s, at: Date.now(), by: me?.id }) }
 
   const actions = {
-    login: (id) => { sessionStorage.setItem(SESSION, id); setMeId(id) },
-    logout: () => { sessionStorage.removeItem(SESSION); setMeId('') },
+    login: (id) => setMeId(id),
+    logout: () => setMeId(''),
     resetDemo: () => setDb(mock.initial()),
 
     /* Bakeries */
     addBakery: (b) => tx((d) => { d.bakeries.push({ ...b, id: uid('b') }) }),
     updateBakery: (id, b) => tx((d) => { d.bakeries = d.bakeries.map((x) => (x.id === id ? { ...x, ...b } : x)) }),
+
+    /* Leads: prospective bakeries, followed up until they join (or say no). */
+    addLead: ({ response, ...l }) => {
+      const id = uid('l')
+      tx((d) => {
+        d.leads = d.leads || []
+        d.leads.unshift({ ...l, id, status: 'new', addedBy: me?.id, at: Date.now(), history: [{ at: Date.now(), by: me?.id, text: 'Lead added' }] })
+        notify(d, { roles: STAFF, title: `New lead · ${l.name}`, body: `${[l.area, l.owner].filter(Boolean).join(' · ')} — added by ${nameOf(d, me?.id)}`, link: '/leads' })
+      })
+      if (response) actions.respondLead(id, response)
+      return id
+    },
+    updateLead: (id, patch) => tx((d) => { const l = d.leads.find((x) => x.id === id); if (l) Object.assign(l, patch) }),
+    // kind: week | two | month | date | ready | lost | reopen
+    respondLead: (id, { kind, date, note = '' }) => tx((d) => {
+      const l = d.leads.find((x) => x.id === id)
+      if (!l) return
+      const plus = { week: 7, two: 14, month: 30 }[kind]
+      const followUp = plus ? dayOffset(plus) : kind === 'date' ? date : undefined
+      const text = {
+        week: 'Asked to call back next week', two: 'Asked to call back in 2 weeks', month: 'Interested later (a month or more)',
+        date: `Call back on ${fmtDate(date || today())}`, ready: 'Ready to join — waiting for approval', lost: 'Not interested', reopen: 'Reopened',
+      }[kind]
+      l.status = followUp ? 'waiting' : kind === 'ready' ? 'ready' : kind === 'lost' ? 'lost' : 'new'
+      l.followUp = followUp
+      l.history.push({ at: Date.now(), by: me?.id, text, note: note.trim() || undefined })
+      if (kind === 'ready') notify(d, { roles: STAFF, title: `Ready to approve · ${l.name}`, body: `${nameOf(d, me?.id)} says they're ready to start`, link: '/leads' })
+    }),
+    // Staff: turn a lead into a real bakery on the main list.
+    approveLead: (id, { rate }) => {
+      const bakeryId = uid('b')
+      tx((d) => {
+        const l = d.leads.find((x) => x.id === id)
+        if (!l) return
+        d.bakeries.push({ id: bakeryId, name: l.name, owner: l.owner, phone: l.phone, area: l.area, address: l.address, lat: l.lat, lng: l.lng, rate, photo: l.photo || '' })
+        Object.assign(l, { status: 'approved', bakeryId, followUp: undefined })
+        l.history.push({ at: Date.now(), by: me?.id, text: `Approved · added to bakeries at ${inr(rate)}/pc` })
+        if (l.addedBy && l.addedBy !== me?.id) notify(d, { users: [l.addedBy], title: `Lead approved · ${l.name}`, body: 'Now on the bakery list — great work!', link: `/bakeries/${bakeryId}` })
+      })
+      return bakeryId
+    },
 
     /* Manual ledger entries (admin) */
     addDelivery: (x) => tx((d) => { d.deliveries.unshift({ ...x, id: uid('d') }) }),
@@ -224,6 +240,18 @@ export function StoreProvider({ children }) {
       const msg = ok ? `${inr(p.amount)} (${p.method}) verified` : `${inr(p.amount)} (${p.method}) could not be verified`
       const to = [...new Set([...ownersOf(d, p.bakeryId), p.by].filter(Boolean))]
       notify(d, { users: to, title: ok ? 'Payment verified' : 'Payment rejected', body: msg, link: '/account' })
+    }),
+    // Undo a verify/reject: the payment goes back to the "to verify" queue.
+    revertPayment: (id) => tx((d) => {
+      const p = d.payments.find((x) => x.id === id)
+      if (!p || p.status === 'unverified') return
+      const was = p.status
+      p.status = 'unverified'
+      p.revertedBy = me?.id; p.revertedAt = Date.now()
+      delete p.verifiedBy; delete p.verifiedAt
+      const b = d.bakeries.find((x) => x.id === p.bakeryId)
+      notify(d, { roles: STAFF, title: `Payment back to verify · ${b?.name}`, body: `${inr(p.amount)} (${p.method}) was ${was} — ${nameOf(d, me?.id)} reverted it`, link: '/payments' })
+      notify(d, { users: ownersOf(d, p.bakeryId), title: 'Payment under review again', body: `${inr(p.amount)} (${p.method}) is being re-checked`, link: '/account' })
     }),
 
     /* Menu */
